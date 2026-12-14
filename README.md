@@ -37,6 +37,7 @@ python -m videoagent chat ./videos --out ./outputs
 | Phụ đề | Tạo SRT, ghi phụ đề cứng lên hình | Có |
 | Xuất bản | Đổi 16:9, 9:16, 1:1, 4:5 (cắt giữa), chuẩn hóa âm lượng -16 LUFS, soạn nháp tiêu đề/mô tả/hashtag | Có |
 | Ảnh | Đổi khung 16:9, 9:16, 1:1, 4:5 (cắt giữa, viền đen hoặc nền mờ), tự cân bằng, chỉnh sáng/tương phản/màu/độ nét, chèn chữ, ghép ảnh lưới | Có |
+| Ảnh vui | Sticker hoạt hình (giọt nước mắt, mặt cười khóc, tim, sao) dán ở 4 góc, dải chữ kiểu meme trên/dưới ảnh, nhãn "Ảnh chỉnh sửa vui" | Có |
 | Video từ ảnh | Slideshow chuyển cảnh mờ dần, thẻ tiêu đề, nhạc nền; thêm nhạc vào video có sẵn | Có |
 | Điều khiển | Không ghi đè file gốc, chỉ ghi vào thư mục đầu ra, nhật ký `agent-log.jsonl` | Có |
 | Chưa làm | Bám theo chủ thể khi đổi khung, tách nền ảnh, khử ồn, che mặt, brand kit, dịch phụ đề, xuất EDL/XML, tạo ảnh/video bằng AI (Veo, Kling, Runway...) | Hướng phát triển |
@@ -45,12 +46,13 @@ python -m videoagent chat ./videos --out ./outputs
 
 ```bash
 python -m videoagent image anh.jpg --aspect 1:1 --fit blur --auto --brightness 1.1 --text "Chào mừng" --out outputs/anh.jpg
+python -m videoagent image anh.jpg --sticker cry_laugh --sticker tear --meme-bottom "Cười chảy cả nước mắt" --label --out outputs/anh-vui.jpg
 python -m videoagent collage a.jpg b.jpg c.jpg --cols 2 --out outputs/ghep.jpg
 python -m videoagent slideshow ./thu-muc-anh --aspect 9:16 --seconds 3 --title "Album BLA" --music nhac.mp3 --out outputs/show.mp4
 python -m videoagent music video.mp4 nhac.mp3 --volume 0.25 --out outputs/video-co-nhac.mp4
 ```
 
-Các công cụ này chỉ cắt, chỉnh sáng màu, chèn chữ và ghép. Agent không tạo ảnh hay video bằng AI và không thay đổi nét mặt hay cảm xúc của người trong ảnh. Nhạc và ảnh ngoài cần được kiểm tra bản quyền trước khi đăng.
+Các công cụ này chỉ cắt, chỉnh sáng màu, chèn chữ, dán sticker ở góc ảnh và ghép. Sticker và chữ meme là đồ trang trí rõ ràng, nằm ngoài khuôn mặt. Agent không tạo ảnh hay video bằng AI và không thay đổi nét mặt hay cảm xúc của người trong ảnh. Khi đăng ảnh chỉnh vui có người thật, nên dùng `--label` và xin phép người trong ảnh. Nhạc và ảnh ngoài cần được kiểm tra bản quyền trước khi đăng.
 
 ## Nguyên tắc an toàn
 - File gốc chỉ đọc. Công cụ chỉ ghi vào thư mục đầu ra và từ chối tên trùng file gốc.

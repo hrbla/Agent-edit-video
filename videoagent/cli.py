@@ -44,6 +44,14 @@ def main(argv: list[str] | None = None) -> int:
     im.add_argument("--sharpness", type=float, default=1.0)
     im.add_argument("--text")
     im.add_argument("--text-pos", choices=["top", "center", "bottom"], default="bottom")
+    im.add_argument("--sticker", action="append", choices=list(it.STICKERS),
+                    help="Dán sticker hoạt hình vào góc ảnh; dùng nhiều lần để dán nhiều sticker")
+    im.add_argument("--sticker-pos", choices=list(it.STICKER_POSITIONS), default="top-right")
+    im.add_argument("--meme-top", help="Chữ ở dải trắng phía trên ảnh")
+    im.add_argument("--meme-bottom", help="Chữ ở dải trắng phía dưới ảnh")
+    im.add_argument("--label", nargs="?", const=it.LABEL_DEFAULT,
+                    help=f"Gắn nhãn ở góc ảnh (mặc định: {it.LABEL_DEFAULT})")
+    im.add_argument("--label-pos", choices=list(it.STICKER_POSITIONS), default="bottom-left")
 
     co = sub.add_parser("collage", help="Ghép nhiều ảnh thành một ảnh lưới")
     co.add_argument("images", nargs="+")
@@ -89,7 +97,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "image":
             out = it.edit_image(args.image, args.out, aspect=args.aspect, fit=args.fit, auto=args.auto,
                                 brightness=args.brightness, contrast=args.contrast, color=args.color,
-                                sharpness=args.sharpness, text=args.text, text_pos=args.text_pos)
+                                sharpness=args.sharpness, text=args.text, text_pos=args.text_pos,
+                                stickers=args.sticker, sticker_pos=args.sticker_pos,
+                                meme_top=args.meme_top, meme_bottom=args.meme_bottom,
+                                label=args.label, label_pos=args.label_pos)
         elif args.cmd == "collage":
             out = it.save_image(it.collage(args.images, args.cols), args.out)
         elif args.cmd == "slideshow":
