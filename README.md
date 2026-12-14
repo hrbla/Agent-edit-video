@@ -7,7 +7,7 @@ Agent edit video dùng FFmpeg để dựng, faster-whisper để phiên âm và 
 ## Cài đặt
 ```bash
 sudo apt install ffmpeg          # hoặc brew install ffmpeg
-pip install -r requirements.txt  # anthropic, faster-whisper, pytest
+pip install -r requirements.txt  # anthropic, faster-whisper, Pillow, pytest
 export ANTHROPIC_API_KEY=...     # chỉ cần cho `chat` và `--llm`
 ```
 
@@ -36,8 +36,21 @@ python -m videoagent chat ./videos --out ./outputs
 | Dựng thô | Cắt đoạn lặng, tách clip theo mốc thời gian, chọn highlight (heuristic hoặc Claude) | Có |
 | Phụ đề | Tạo SRT, ghi phụ đề cứng lên hình | Có |
 | Xuất bản | Đổi 16:9, 9:16, 1:1, 4:5 (cắt giữa), chuẩn hóa âm lượng -16 LUFS, soạn nháp tiêu đề/mô tả/hashtag | Có |
+| Ảnh | Đổi khung 16:9, 9:16, 1:1, 4:5 (cắt giữa, viền đen hoặc nền mờ), tự cân bằng, chỉnh sáng/tương phản/màu/độ nét, chèn chữ, ghép ảnh lưới | Có |
+| Video từ ảnh | Slideshow chuyển cảnh mờ dần, thẻ tiêu đề, nhạc nền; thêm nhạc vào video có sẵn | Có |
 | Điều khiển | Không ghi đè file gốc, chỉ ghi vào thư mục đầu ra, nhật ký `agent-log.jsonl` | Có |
-| Chưa làm | Bám theo chủ thể khi đổi khung, b-roll, nhạc nền, chuyển cảnh, khử ồn, che mặt, brand kit, dịch phụ đề, xuất EDL/XML | Hướng phát triển |
+| Chưa làm | Bám theo chủ thể khi đổi khung, tách nền ảnh, khử ồn, che mặt, brand kit, dịch phụ đề, xuất EDL/XML, tạo ảnh/video bằng AI (Veo, Kling, Runway...) | Hướng phát triển |
+
+## Ảnh, slideshow và nhạc
+
+```bash
+python -m videoagent image anh.jpg --aspect 1:1 --fit blur --auto --brightness 1.1 --text "Chào mừng" --out outputs/anh.jpg
+python -m videoagent collage a.jpg b.jpg c.jpg --cols 2 --out outputs/ghep.jpg
+python -m videoagent slideshow ./thu-muc-anh --aspect 9:16 --seconds 3 --title "Album BLA" --music nhac.mp3 --out outputs/show.mp4
+python -m videoagent music video.mp4 nhac.mp3 --volume 0.25 --out outputs/video-co-nhac.mp4
+```
+
+Các công cụ này chỉ cắt, chỉnh sáng màu, chèn chữ và ghép. Agent không tạo ảnh hay video bằng AI và không thay đổi nét mặt hay cảm xúc của người trong ảnh. Nhạc và ảnh ngoài cần được kiểm tra bản quyền trước khi đăng.
 
 ## Nguyên tắc an toàn
 - File gốc chỉ đọc. Công cụ chỉ ghi vào thư mục đầu ra và từ chối tên trùng file gốc.
@@ -58,6 +71,8 @@ videoagent/
   highlights.py    # chọn đoạn hay (heuristic + Claude)
   pipeline.py      # quy trình `auto`
   agent.py         # vòng lặp agent + công cụ cho Claude
-  cli.py           # probe | auto | chat
+  image_tools.py   # đổi khung, chỉnh ảnh, chèn chữ, ghép ảnh (Pillow)
+  video_tools.py   # slideshow từ ảnh, thêm nhạc nền
+  cli.py           # probe | auto | image | collage | slideshow | music | chat
 ```
 Model mặc định là `claude-sonnet-5-5`, đổi bằng biến môi trường `VIDEOAGENT_MODEL`.

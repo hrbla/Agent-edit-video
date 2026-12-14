@@ -3,8 +3,11 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 
 from . import ffmpeg_tools as ff
+from . import image_tools as it
+from . import video_tools as vt
 from .agent import Workspace, run_agent
 from .pipeline import auto_edit
 
@@ -29,6 +32,40 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--whisper-model", default="small")
     a.add_argument("--language")
 
+    im = sub.add_parser("image", help="Chỉnh ảnh: đổi khung, tăng chất lượng, chèn chữ")
+    im.add_argument("image")
+    im.add_argument("--out", default="outputs/anh-da-sua.jpg")
+    im.add_argument("--aspect", choices=list(ff.ASPECTS))
+    im.add_argument("--fit", choices=list(it.FIT_MODES), default="cover")
+    im.add_argument("--auto", action="store_true", help="Tự cân bằng tương phản")
+    im.add_argument("--brightness", type=float, default=1.0)
+    im.add_argument("--contrast", type=float, default=1.0)
+    im.add_argument("--color", type=float, default=1.0)
+    im.add_argument("--sharpness", type=float, default=1.0)
+    im.add_argument("--text")
+    im.add_argument("--text-pos", choices=["top", "center", "bottom"], default="bottom")
+
+    co = sub.add_parser("collage", help="Ghép nhiều ảnh thành một ảnh lưới")
+    co.add_argument("images", nargs="+")
+    co.add_argument("--out", default="outputs/ghep-anh.jpg")
+    co.add_argument("--cols", type=int, default=2)
+
+    sl = sub.add_parser("slideshow", help="Dựng video từ ảnh (file hoặc thư mục), có tiêu đề và nhạc")
+    sl.add_argument("images", nargs="+")
+    sl.add_argument("--out", default="outputs/slideshow.mp4")
+    sl.add_argument("--aspect", choices=list(ff.ASPECTS), default="16:9")
+    sl.add_argument("--seconds", type=float, default=3.0, help="Giây mỗi ảnh")
+    sl.add_argument("--fade", type=float, default=0.5, help="Giây chuyển cảnh")
+    sl.add_argument("--fit", choices=list(it.FIT_MODES), default="blur")
+    sl.add_argument("--title", help="Thẻ tiêu đề ở đầu video")
+    sl.add_argument("--music", help="File nhạc nền")
+
+    mu = sub.add_parser("music", help="Thêm nhạc nền vào video")
+    mu.add_argument("video")
+    mu.add_argument("music")
+    mu.add_argument("--out", default="outputs/video-co-nhac.mp4")
+    mu.add_argument("--volume", type=float, default=0.25)
+
     c = sub.add_parser("chat", help="Trò chuyện với agent (Claude) để edit")
     c.add_argument("input_dir")
     c.add_argument("--out", default="outputs")
@@ -46,6 +83,21 @@ def main(argv: list[str] | None = None) -> int:
                          clips=args.clips, clip_len=(float(lo), float(hi or lo)), llm=args.llm,
                          whisper_model=args.whisper_model, language=args.language)
         print("Đã xuất:\n" + "\n".join(f"  {p}" for p in outs))
+        return 0
+    if args.cmd in {"image", "collage", "slideshow", "music"}:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        if args.cmd == "image":
+            out = it.edit_image(args.image, args.out, aspect=args.aspect, fit=args.fit, auto=args.auto,
+                                brightness=args.brightness, contrast=args.contrast, color=args.color,
+                                sharpness=args.sharpness, text=args.text, text_pos=args.text_pos)
+        elif args.cmd == "collage":
+            out = it.save_image(it.collage(args.images, args.cols), args.out)
+        elif args.cmd == "slideshow":
+            out = vt.make_slideshow(args.images, args.out, aspect=args.aspect, seconds=args.seconds,
+                                    fade=args.fade, fit=args.fit, title=args.title, music=args.music)
+        else:
+            out = vt.add_music(args.video, args.music, args.out, args.volume)
+        print(f"Đã xuất: {out}")
         return 0
     ws = Workspace(args.input_dir, args.out, args.whisper_model, llm=not args.no_llm_highlights)
     print("Agent edit video. Gõ yêu cầu, Enter để gửi; 'thoát' để dừng.")
