@@ -106,3 +106,55 @@ def test_agent_tools_via_dispatch(photos, music, tmp_path):
         dispatch(ws, "edit_image", {"image": "a.jpg", "output": "a.jpg"})
     with pytest.raises(FileNotFoundError):
         dispatch(ws, "make_slideshow", {"images": ["../etc/passwd"], "output": "bad"})
+
+
+@pytest.mark.parametrize("kind", list(it.STICKERS))
+def test_stickers_are_transparent_cartoons(kind):
+    st = it.sticker(kind, 128)
+    assert st.mode == "RGBA" and st.size == (128, 128)
+    assert st.getpixel((0, 0))[3] == 0
+    assert any(st.getpixel((x, y))[3] > 200 for x in range(0, 128, 8) for y in range(0, 128, 8))
+
+
+def test_sticker_only_in_corners_and_never_centre(photos):
+    img = it.open_image(photos / "a.jpg")
+    out = it.add_sticker(img, "cry_laugh", "top-right")
+    cx, cy = img.width // 2, img.height // 2
+    assert out.getpixel((cx, cy)) == img.getpixel((cx, cy))
+    assert out.tobytes() != img.tobytes()
+    with pytest.raises(ValueError):
+        it.add_sticker(img, "cry_laugh", "center")
+    with pytest.raises(ValueError):
+        it.sticker("khong-co")
+
+
+def test_meme_frame_adds_bars_and_keeps_photo(photos):
+    img = it.open_image(photos / "a.jpg")
+    out = it.meme_frame(img, "Trên", "Dưới dòng chữ rất dài để thử xuống dòng trong dải trắng của ảnh")
+    assert out.width == img.width and out.height > img.height
+    assert out.getpixel((2, 2)) == (255, 255, 255)
+    assert it.meme_frame(img).size == img.size
+
+
+def test_label_marks_corner(photos):
+    img = it.open_image(photos / "c.jpg")
+    out = it.add_label(img, position="bottom-left")
+    assert out.size == img.size and out.getpixel((40, img.height - 40)) != img.getpixel((40, img.height - 40))
+
+
+def test_edit_image_combines_sticker_meme_label_and_never_alters_face_area(photos, tmp_path):
+    out = it.edit_image(photos / "c.jpg", tmp_path / "vui.jpg", stickers=["tear", "star"],
+                        meme_bottom="Cười chảy cả nước mắt", label=it.LABEL_DEFAULT)
+    res = Image.open(out)
+    src = it.open_image(photos / "c.jpg")
+    assert res.height > src.height
+    assert abs(res.getpixel((500, 500))[0] - src.getpixel((500, 500))[0]) < 8  # giữa ảnh không bị đụng tới
+
+
+def test_agent_edit_image_with_stickers_via_dispatch(photos, tmp_path):
+    ws = Workspace(photos, tmp_path / "out")
+    r = dispatch(ws, "edit_image", {"image": "a.jpg", "output": "vui", "stickers": ["cry_laugh"],
+                                    "meme_top": "Khóc vì cười", "label": "Ảnh chỉnh sửa vui"})
+    assert r["output"] == "vui.jpg" and (tmp_path / "out" / "vui.jpg").exists()
+    with pytest.raises(ValueError):
+        dispatch(ws, "edit_image", {"image": "a.jpg", "output": "bad", "stickers": ["ma-quai"]})
