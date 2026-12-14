@@ -7,6 +7,7 @@ from pathlib import Path
 
 from . import ffmpeg_tools as ff
 from . import image_tools as it
+from . import object_tools as ot
 from . import video_tools as vt
 from .agent import Workspace, run_agent
 from .pipeline import auto_edit
@@ -68,6 +69,27 @@ def main(argv: list[str] | None = None) -> int:
     sl.add_argument("--title", help="Thẻ tiêu đề ở đầu video")
     sl.add_argument("--music", help="File nhạc nền")
 
+    def obj_args(sp, box_required=False):
+        sp.add_argument("image")
+        sp.add_argument("--out", required=True)
+        sp.add_argument("--model", choices=list(ot.MODELS), default=ot.DEFAULT_MODEL)
+        sp.add_argument("--box", required=box_required, help="Khung chọn x,y,rộng,cao (pixel)")
+
+    cu = sub.add_parser("cutout", help="Tách người/vật thể khỏi nền, lưu PNG trong suốt")
+    obj_args(cu)
+    bgp = sub.add_parser("background", help="Thay nền: --color, --bg-image hoặc --blur")
+    obj_args(bgp)
+    bgp.add_argument("--color")
+    bgp.add_argument("--bg-image")
+    bgp.add_argument("--blur", type=float)
+    rz = sub.add_parser("resize-object", help="Thu/phóng đều một vật thể và vá nền chỗ cũ")
+    obj_args(rz)
+    rz.add_argument("--scale", type=float, required=True, help="0.25 đến 3.0")
+    rz.add_argument("--anchor", choices=list(ot.ANCHORS), default="bottom")
+    rm = sub.add_parser("remove-object", help="Xóa vật thể trong khung rồi vá nền")
+    obj_args(rm, box_required=True)
+    rm.add_argument("--box-only", action="store_true", help="Xóa cả hình chữ nhật, không dùng mô hình tách nền")
+
     mu = sub.add_parser("music", help="Thêm nhạc nền vào video")
     mu.add_argument("video")
     mu.add_argument("music")
@@ -81,6 +103,14 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--no-llm-highlights", action="store_true")
 
     args = ap.parse_args(argv)
+    try:
+        return _run(args)
+    except (ValueError, RuntimeError, FileNotFoundError) as e:
+        print(f"Lỗi: {e}", file=sys.stderr)
+        return 2
+
+
+def _run(args) -> int:
     if args.cmd == "probe":
         print(json.dumps(ff.probe(args.video), indent=2))
         return 0
@@ -91,6 +121,19 @@ def main(argv: list[str] | None = None) -> int:
                          clips=args.clips, clip_len=(float(lo), float(hi or lo)), llm=args.llm,
                          whisper_model=args.whisper_model, language=args.language)
         print("Đã xuất:\n" + "\n".join(f"  {p}" for p in outs))
+        return 0
+    if args.cmd in {"cutout", "background", "resize-object", "remove-object"}:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        if args.cmd == "cutout":
+            out = ot.cutout(args.image, args.out, model=args.model, box=args.box)
+        elif args.cmd == "background":
+            out = ot.replace_background(args.image, args.out, color=args.color, image=args.bg_image,
+                                        blur=args.blur, model=args.model, box=args.box)
+        elif args.cmd == "resize-object":
+            out = ot.resize_object(args.image, args.out, args.scale, box=args.box, anchor=args.anchor, model=args.model)
+        else:
+            out = ot.remove_object(args.image, args.out, box=args.box, model=args.model, use_box_as_mask=args.box_only)
+        print(f"Đã xuất: {out}")
         return 0
     if args.cmd in {"image", "collage", "slideshow", "music"}:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
